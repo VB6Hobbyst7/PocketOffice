@@ -48,7 +48,7 @@ closing a tab with unsaved work asks first.
 | 📊 | **Calc** | Tabbed sheets: 1000×100 grid, unit-tested formula engine (70+ functions: `SUM`, `IF`, `VLOOKUP`, `SUMIF`, `COUNTIF`, `ROUND`, `STDEV`…), `$A$1` and `Sheet!A1` references, `%`, error values, fill-down, **charts**. Multi-sheet `.xlsx` import/export keeps formulas. | `.xlsx` `.csv` |
 | 📽️ | **Impress** | Tabbed decks: 16:9 slides, text/shapes/images, drag-and-resize, inspector with **font picker**, **fullscreen present mode**. | `.pptx` `.pdf` `.json` |
 | 📄 | **Text Editor** | Tabbed, line numbers, real tab key, find, word/char count. Multi-format. | any text |
-| 📕 | **PDF Tools** | View, **merge**, **split** (page ranges), reorder, rotate, delete, **add text**, **sign by drawing**, export. | `.pdf` |
+| 📕 | **PDF Tools** | View, **merge**, **split** (page ranges), reorder, rotate, delete, **add text**, **sign by drawing**, **black out** an area, export. | `.pdf` |
 | 📖 | **Markdown** | Split-pane editor with **live preview**, GFM rendering (tables, task lists, code), print & HTML export. | `.md` `.html` |
 
 Every document tool also has a **＋ New** button (toolbar and tab strip) to
@@ -168,17 +168,22 @@ not load the file into it — use **Open…** in Writer for that.)
 
 Tabs in every document tool can be **dragged to reorder**.
 
-## What's new (v2.1.3–v2.1.8)
+## What's new (v2.1.3–v2.1.10)
 
 - **Command palette** (`Ctrl+K`) and **shortcuts help** (`?`).
 - **Calc**: Find/Replace, conditional formatting, dynamic arrays, pivot tables, improved charts.
-- **PDF Tools**: export text, find text, fill AcroForms.
-- **Backup**: in-browser snapshots and password-encrypted backups.
+- **PDF Tools**: export text, find text, fill AcroForms, **black out** an area.
+- **Backup**: in-browser snapshots (you can name them) and password-encrypted backups.
 - **Writer**: comments.
 - **Impress**: theme presets.
 - **Text Editor**: recent files reopen.
 - **i18n**: English/Spanish scaffold with language toggle.
 - **CSP** hardened.
+
+> **Black out** puts a black rectangle over an area of a page. It covers the
+> area on the page and in the saved file — it does **not** take the words out
+> of the file, and the dialog says so before you agree to it. To remove text
+> for good, print the page to a new PDF and leave the page out.
 
 ## Architecture
 

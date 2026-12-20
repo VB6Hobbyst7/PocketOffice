@@ -270,6 +270,18 @@ input, select, textarea { font-family: inherit; font-size: inherit; color: #1c1e
 .dialog h3 { margin: 0 0 12px; font-size: 16px; }
 .dialog .row { display: flex; gap: 10px; align-items: center; margin: 10px 0; }
 .dialog .row label { min-width: 90px; color: var(--text-dim); font-size: 13px; }
+/* A warning the user has to read before agreeing to something. */
+.dialog-note {
+  margin: 12px 0 0;
+  padding: 9px 11px;
+  border: 1px solid var(--warn);
+  border-left-width: 3px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--warn) 12%, var(--surface));
+  color: var(--text);
+  font-size: 12.5px; line-height: 1.5;
+}
+.dialog-note strong { font-weight: 700; }
 .dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 .dialog input[type=text], .dialog input[type=number], .dialog select {
   flex: 1; height: 32px; padding: 0 10px;

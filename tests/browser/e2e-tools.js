@@ -552,6 +552,33 @@ module.exports = async function toolFixes({ b, run, check, tap, clickEl, drag, s
   check('PDF Tools: both strokes of a signature are in the saved file', t.stroke1 > 0.15 && t.stroke2 > 0.15, JSON.stringify(t));
   check('PDF Tools: with no line between them where the pen was lifted', t.between < 0.01 && t.elsewhere === 0, JSON.stringify(t));
 
+  // Black out: a black box over an area. It covers the area on the page; it
+  // does not take the words out of the file. So the dialog has to say so —
+  // and the words are still there, which is what the box is for.
+  t = await ev(`
+    await P.openPdf();
+    document.getElementById('pdfRedactBtn').click();
+    await T.waitFor(() => document.getElementById('rdX'));
+    const note = document.querySelector('#dialogRoot .dialog-note');
+    const q = (id) => document.getElementById(id);
+    q('rdPage').value = '2'; q('rdX').value = 60; q('rdY').value = 55; q('rdW').value = 220; q('rdH').value = 50;
+    q('rdPage').dispatchEvent(new Event('input', { bubbles: true }));
+    T.dlg().el.querySelector('[data-act=ok]').click(); await T.sleep(500);
+    const preview = document.querySelector('#pdfPages .pdf-pagewrap[data-display="1"] canvas');
+    const shown = P.dark(preview, 60, 55, 280, 105, preview.width / 612);
+    const bytes = await P.saveBytes();
+    const page = await P.renderSaved(bytes, 2, 2);
+    T.fakeSave(); T.saved.length = 0;
+    document.getElementById('pdfExportTextBtn').click();
+    await T.waitFor(() => T.saved.length === 1, 20000);
+    const words = new TextDecoder().decode(T.saved[0].bytes);
+    return { note: note ? note.textContent : null, shown, inFile: P.dark(page.canvas, 60, 55, 280, 105, 2), words };`);
+  check('PDF Tools: Black out says plainly that it covers the area but does not remove the text',
+    /does not/i.test(t.note || '') && /text/i.test(t.note || ''), t.note);
+  check('PDF Tools: the black box is on the page', t.shown > 0.9, t.shown);
+  check('PDF Tools: the black box is in the saved file', t.inFile > 0.9, t.inFile);
+  check('PDF Tools: the words under the box are still in the file — the box only covers them', /SECOND PAGE/.test(t.words), JSON.stringify(t.words));
+
   // Leaving the page: no question with nothing to save, a question with something.
   const dialogsBefore = b.dialogs.length;
   await reload();

@@ -1,5 +1,15 @@
 # Changelog
 
+## v2.1.10 — 2026-12-20
+
+### Added
+- PDF Tools: **Black out** — a black rectangle over an area of a page, flattened into the saved PDF. It covers the area on the page; it does **not** take the text out of the file, so the dialog says that plainly before you agree to it.
+- Backup: a snapshot can be given a name instead of always being "Snapshot <date>".
+- Backup: an encrypted backup warns when the password is short or has no mix of cases and digits. It warns; it does not stop you.
+
+### Fixed
+- CSP: `frame-ancestors` taken out of the `<meta>` tag. Browsers ignore that directive in a `<meta>` tag and log an error for it, and the end-to-end check for a clean console failed on it — which is why the v2.1.8 and v2.1.9 releases could not be published. Set it as an HTTP header on hosted copies instead.
+
 ## v2.1.8 — 2026-12-07
 
 ### Added
@@ -11,8 +21,6 @@
 - Impress: theme presets applied to all slides.
 - Text Editor: Recent files reopen.
 - i18n scaffold with embedded English/Spanish locales and a language toggle.
-- CSP hardened with `frame-ancestors 'none'`.
-
 
 ## v2.1.2 — 2026-12-07
 

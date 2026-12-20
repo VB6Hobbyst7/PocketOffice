@@ -88,3 +88,41 @@ test('toPage and toDisplay are each other\'s inverse, whatever the turn', () => 
     }
   }
 });
+
+// --- black out (a black rectangle over an area of the page) ---
+// The user gives the rectangle as they see it: from the top-left of the page
+// as it is shown. The file keeps it as the page is stored: from the
+// bottom-left. A turned page turns its rectangle with it.
+
+test('rectToPage: an unturned page puts the rectangle the right way up', () => {
+  // 72 pt from the top, 120 wide, 40 high, on a 612 × 792 page.
+  assert.deepEqual(P.rectToPage(72, 72, 120, 40, 612, 792, 0), { x: 72, y: 680, w: 120, h: 40 });
+});
+
+test('rectToPage: a page turned 90° turns the rectangle with it', () => {
+  assert.deepEqual(P.rectToPage(72, 72, 120, 40, 612, 792, 90), { x: 72, y: 72, w: 40, h: 120 });
+});
+
+test('rectToPage: a page turned 180° turns the rectangle with it', () => {
+  assert.deepEqual(P.rectToPage(72, 72, 120, 40, 612, 792, 180), { x: 420, y: 72, w: 120, h: 40 });
+});
+
+test('rectToPage: a page turned 270° turns the rectangle with it', () => {
+  assert.deepEqual(P.rectToPage(72, 72, 120, 40, 612, 792, 270), { x: 500, y: 600, w: 40, h: 120 });
+});
+
+test('rectToPage: the black box lands on the same paper whatever the turn', () => {
+  for (const R of [0, 90, 180, 270]) {
+    const r = P.rectToPage(72, 72, 120, 40, 612, 792, R);
+    assert.equal(r.w * r.h, 120 * 40, `the same amount of paper at ${R}°`);
+    // The four corners of the rectangle in page space are the four corners of
+    // the rectangle the user asked for, seen the other way round.
+    const back = [
+      P.toDisplay(r.x, r.y, 612, 792, R),
+      P.toDisplay(r.x + r.w, r.y, 612, 792, R),
+      P.toDisplay(r.x, r.y + r.h, 612, 792, R),
+      P.toDisplay(r.x + r.w, r.y + r.h, 612, 792, R),
+    ].map(pt).sort((a, b) => (a.x - b.x) || (a.y - b.y));
+    assert.deepEqual(back, [{ x: 72, y: 72 }, { x: 72, y: 112 }, { x: 192, y: 72 }, { x: 192, y: 112 }].map(pt).sort((a, b) => (a.x - b.x) || (a.y - b.y)), `corners at ${R}°`);
+  }
+});

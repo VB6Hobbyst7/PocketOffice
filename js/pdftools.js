@@ -41,6 +41,15 @@ const PdfTools = (() => {
       default:  return { x, y: h - y };
     }
   }
+  // A rectangle as the user sees it (top-left corner, x/y/w/h in display
+  // points) as the rectangle that covers it in page space. A turned page
+  // turns its rectangle too, so the page-space size is the display size
+  // swapped for a quarter turn.
+  function rectToPage(x, y, w, h, pw, ph, R) {
+    const bl = toPage(x, y + h, pw, ph, R);
+    const tr = toPage(x + w, y, pw, ph, R);
+    return { x: Math.min(bl.x, tr.x), y: Math.min(bl.y, tr.y), w: Math.abs(tr.x - bl.x), h: Math.abs(tr.y - bl.y) };
+  }
   const norm = (deg) => ((deg % 360) + 360) % 360;
 
   // ---- state ----
@@ -72,7 +81,7 @@ const PdfTools = (() => {
     // a literal style="" attribute (or setAttribute('style', …)) needs
     // 'unsafe-inline' in the CSP style-src directive, but a class doesn't.
     for (const id of ['pdfClose','pdfNavSep','pdfPrev','pdfPageInfo','pdfNext','pdfZoomSep','pdfZoomOut','pdfZoomInfo','pdfZoomIn',
-                      'pdfMergeBtn','pdfSplitBtn','pdfRotateBtn','pdfDeleteBtn','pdfTextBtn','pdfSignBtn','pdfSaveBtn','pdfSep2',
+                      'pdfMergeBtn','pdfSplitBtn','pdfRotateBtn','pdfDeleteBtn','pdfTextBtn','pdfSignBtn','pdfRedactBtn','pdfSaveBtn','pdfSep2',
                       'pdfUndoBtn','pdfRedoBtn','pdfExportTextBtn','pdfFindBtn','pdfFormBtn']) {
       const el = $(id); if (el) el.classList.toggle('hidden', !v);
     }
@@ -250,6 +259,11 @@ const PdfTools = (() => {
         ctx.textBaseline = 'alphabetic';
         ctx.fillText(o.text, 0, 0);
         ctx.restore();
+      } else if (o.kind === 'redact') {
+        if (o.disp) {
+          ctx.fillStyle = '#000000';
+          ctx.fillRect(o.disp.x * sx, o.disp.y * sy, o.disp.w * sx, o.disp.h * sy);
+        }
       } else if (o.kind === 'draw') {
         // o.points: [{ x, y }] in page space
         if (o.points.length < 2) continue;
@@ -355,6 +369,8 @@ const PdfTools = (() => {
           // viewer, which turns the whole page by that, shows it upright.
           page.drawText(o.text, { x: o.x, y: o.y, size: o.size || 14, font: helv,
             color: rgbOf(o.color), rotate: lib.degrees(norm(o.rotate || 0)) });
+        } else if (o.kind === 'redact') {
+          page.drawRectangle({ x: o.x, y: o.y, width: o.w, height: o.h, color: rgbOf('#000000') });
         } else if (o.kind === 'draw' && o.points.length >= 2) {
           const color = rgbOf(o.color), thickness = o.width || 1.5;
           for (let i = 1; i < o.points.length; i++) {
@@ -506,6 +522,49 @@ const PdfTools = (() => {
       },
     });
   }
+  async function redactRect() {
+    if (!pdfBytes) { UI.toast('Open a PDF first', 'warn'); return; }
+    const body = document.createElement('div');
+    body.style.minWidth = '360px';
+    body.innerHTML = `
+      <div class="row"><label for="rdPage">Page</label><input type="number" id="rdPage" value="1" min="1" max="${pageOrder.length}"></div>
+      <div class="row"><label for="rdX">X (pt)</label><input type="number" id="rdX" value="72"></div>
+      <div class="row"><label for="rdY">Y (pt)</label><input type="number" id="rdY" value="72"></div>
+      <div class="row"><label for="rdW">Width (pt)</label><input type="number" id="rdW" value="120"></div>
+      <div class="row"><label for="rdH">Height (pt)</label><input type="number" id="rdH" value="40"></div>
+      <p class="muted small mt-6" id="rdHint"></p>
+      <p class="dialog-note">This covers the area with a black box. It does <strong>not</strong> take the text out of the file — the words under the box are still in the saved PDF, and "Export text" still finds them. Black it out to hide it on screen; to remove it, print the page to a new PDF and delete the page there.</p>`;
+    const hint = () => {
+      const page = clampPage(body.querySelector('#rdPage').value);
+      const s = page ? shownSize(page - 1) : null;
+      body.querySelector('#rdHint').textContent = s
+        ? `Page ${page} is shown ${Math.round(s.w)} × ${Math.round(s.h)} pt. X and Y are measured from its top-left corner, in points (1/72 inch).`
+        : 'There is no such page.';
+    };
+    body.querySelector('#rdPage').addEventListener('input', hint);
+    hint();
+    UI.dialog({
+      title: 'Black out (black rectangle)', body, okText: 'Black out',
+      onOk: async () => {
+        const page = clampPage(body.querySelector('#rdPage').value);
+        if (!page) { UI.toast('Invalid page', 'error'); return false; }
+        const origIdx = pageOrder[page - 1];
+        const x = +body.querySelector('#rdX').value || 0;
+        const y = +body.querySelector('#rdY').value || 0;
+        const w = Math.max(1, +body.querySelector('#rdW').value || 1);
+        const h = Math.max(1, +body.querySelector('#rdH').value || 1);
+        // Convert the display rectangle to page space.
+        const f = storedSize(origIdx);
+        const r = rectToPage(x, y, w, h, f.w, f.h, rotationOf(origIdx));
+        pdfSnapshot();
+        overlays[origIdx] = overlays[origIdx] || [];
+        overlays[origIdx].push({ kind: 'redact', x: r.x, y: r.y, w: r.w, h: r.h, disp: { x, y, w, h } });
+        await renderAll(); markDirty();
+        UI.toast(`Blacked out an area on page ${page}`, 'success');
+      },
+    });
+  }
+
   // A page number typed in a dialog, or 0 when there is no such page.
   function clampPage(v) {
     const n = Math.floor(+v);
@@ -726,6 +785,7 @@ const PdfTools = (() => {
     };
     $('pdfTextBtn').onclick = addTextOverlay;
     $('pdfSignBtn').onclick = signDraw;
+    if ($('pdfRedactBtn')) $('pdfRedactBtn').onclick = redactRect;
     $('pdfSaveBtn').onclick = saveDoc;
     if ($('pdfExportTextBtn')) $('pdfExportTextBtn').onclick = exportText;
     if ($('pdfFindBtn')) $('pdfFindBtn').onclick = findInPdf;
@@ -749,10 +809,10 @@ const PdfTools = (() => {
     setControlsVisible(false);
   }
 
-  return { boot, undo: doUndo, redo: doRedo, parseRange, toPage, toDisplay };
+  return { boot, undo: doUndo, redo: doRedo, parseRange, toPage, toDisplay, rectToPage };
 })();
 
 // Node (unit tests) can load the pure helpers from this file.
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { parseRange: PdfTools.parseRange, toPage: PdfTools.toPage, toDisplay: PdfTools.toDisplay };
+  module.exports = { parseRange: PdfTools.parseRange, toPage: PdfTools.toPage, toDisplay: PdfTools.toDisplay, rectToPage: PdfTools.rectToPage };
 }

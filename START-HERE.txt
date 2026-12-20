@@ -1,5 +1,5 @@
 ============================================================
-  PocketOffice v2.1.2 — how to run it on a restricted PC
+  PocketOffice v2.1.10 — how to run it on a restricted PC
 ============================================================
 
 WHAT IT IS
@@ -53,7 +53,8 @@ STEP 3 — Use it
       Impress       slide presentations
       Text Editor   plain text / code
       PDF Tools     view, merge and split PDFs; rotate or
-                    delete pages; add text; sign by drawing
+                    delete pages; add text; sign by drawing;
+                    black out an area with a black box
       Markdown      live-preview markdown editor
 
   * MULTIPLE DOCUMENTS: Writer, Calc, Impress and Text Editor

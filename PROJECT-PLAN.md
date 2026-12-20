@@ -1,6 +1,6 @@
 # PocketOffice — Remaining Work Plan
 
-Last updated: 2026-12-07 (v2.1.9)
+Last updated: 2026-12-20 (v2.1.10)
 
 ## Status
 Core suite (Writer, Calc, Impress, Text Editor, PDF Tools, Markdown) is feature-complete for an offline, zero-dependency browser app. Tests: 80 unit + e2e (CI). Remaining items are large, opt-in enhancements.
@@ -40,7 +40,8 @@ Core suite (Writer, Calc, Impress, Text Editor, PDF Tools, Markdown) is feature-
 - Command palette: add recent files + more actions.
 
 ### 7. PDF Tools polish — M
-- Redaction (black rectangles + flatten).
+- Black out (black rectangles + flatten) — done in v2.1.10. It covers an area; it does **not** remove the text under it, and the dialog says so.
+- True redaction (take the text out of the file) — still open. It needs the content stream rewritten, which pdf.js/pdf-lib cannot do today; the honest way is to rasterise the page and put the picture back in.
 - AcroForm filling already done; add form creation? (out of scope).
 
 ### 8. Performance — M
@@ -54,8 +55,10 @@ Core suite (Writer, Calc, Impress, Text Editor, PDF Tools, Markdown) is feature-
 4. Tracked changes (largest, needs stable foundation).
 5. Data safety / UX polish (incremental).
 
-## Done (v2.1.9)
-Command palette, shortcuts help, Calc find/replace/conditional formatting/arrays/pivot/charts, PDF text export/find/form fill, encrypted backups, snapshots, Writer comments, Impress themes, Text Editor recent files, i18n scaffold, CSP hardening, docs.
+## Done (v2.1.10)
+Command palette, shortcuts help, Calc find/replace/conditional formatting/arrays/pivot/charts, PDF text export/find/form fill, encrypted backups, snapshots (named), Writer comments, Impress themes, Text Editor recent files, i18n scaffold, CSP hardening, PDF black out, docs.
+
+v2.1.10 also took `frame-ancestors` out of the CSP `<meta>` tag. It was ignored there and logged an error, which failed the end-to-end check for a clean console — and with it the v2.1.8 and v2.1.9 releases, which is why the last published release was v2.1.7.
 
 ## Notes
 - Keep zero-dependency runtime for the folder version; bundler only for dev/build.
