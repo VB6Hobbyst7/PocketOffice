@@ -194,6 +194,10 @@
   }
   async function saveSnapshot() {
     if (Storage.role === 'secondary') { UI.toast('Close the other PocketOffice window first.', 'warn', 8000); return; }
+    const suggested = 'Snapshot ' + new Date().toLocaleString();
+    const name = window.prompt('Name this snapshot (leave blank for an automatic name):', suggested);
+    if (name === null) return; // cancelled
+    const snapName = (name.trim() || suggested);
     try {
       flushAll();
       await new Promise(r => setTimeout(r, 400));
@@ -201,7 +205,7 @@
         .filter(r => typeof r.key === 'string' && !r.key.startsWith('fs:'))
         .map(r => ({ key: r.key, value: plainValue(r.value), updatedAt: r.updatedAt || Date.now() }));
       const list = await listSnapshots();
-      list.unshift({ id: Date.now(), name: 'Snapshot ' + new Date().toLocaleString(), created: new Date().toISOString(), records });
+      list.unshift({ id: Date.now(), name: snapName, created: new Date().toISOString(), records });
       if (list.length > 10) list.length = 10;
       await Storage.save(SNAP_KEY, { list });
       UI.toast('Snapshot saved', 'success', 2500);
@@ -263,8 +267,14 @@
   async function backupEncrypted() {
     if (Storage.role === 'secondary') { UI.toast('Close the other PocketOffice window first.', 'warn', 8000); return; }
     if (!crypto || !crypto.subtle) { UI.toast('Encryption is not available in this browser/context.', 'error', 6000); return; }
-    const pw = window.prompt('Password to encrypt the backup:');
+    const pw = window.prompt('Password to encrypt the backup (12+ characters recommended):');
     if (!pw) return;
+    // A small strength check: warn, don't block, so a short password is still possible.
+    const strong = pw.length >= 12 && /[a-z]/.test(pw) && /[A-Z]/.test(pw) && /\d/.test(pw);
+    if (!strong) {
+      const ok = await UI.confirm({ title: 'Weak password?', message: 'This password is short or lacks a mix of upper/lower case and digits. Continue anyway?', okText: 'Use it', danger: true });
+      if (!ok) return;
+    }
     const pw2 = window.prompt('Confirm password:');
     if (pw2 !== pw) { UI.toast('Passwords do not match', 'error'); return; }
     try {
