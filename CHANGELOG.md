@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.1.11 — 2026-12-21
+
+### Fixed
+- Text Editor: Windows-1252 files no longer lean on the host's decoder for the punctuation in 0x80-0x9F. Node 20's decoder for that label reads those bytes as Latin-1, so an em dash came back as a control character and was written back as '?' — which is what turned the unit job red and stopped the releases. PocketOffice now carries the table itself and reads the same file the same way on every machine.
+
 ## v2.1.10 — 2026-12-20
 
 ### Added

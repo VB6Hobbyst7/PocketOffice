@@ -101,6 +101,16 @@ test('encodeText writes a text back in each encoding it can be read from', () =>
   }
 });
 
+test('Windows-1252 is read as Windows-1252, whatever the host decoder thinks', () => {
+  // Node 20's own decoder for this label reads 0x80-0x9F as Latin-1, so the
+  // app carries the table instead of asking the host for it.
+  assert.deepEqual(Util.decodeText(bytes(0x93, 0x71, 0x75, 0x6F, 0x74, 0x94), 'windows-1252'), { text: '“quot”', encoding: 'windows-1252' });
+  assert.deepEqual(Util.decodeText(bytes(0x97), 'windows-1252'), { text: '—', encoding: 'windows-1252' });
+  assert.deepEqual(Util.decodeText(bytes(0x80), 'windows-1252'), { text: '€', encoding: 'windows-1252' });
+  // And written back the same way round.
+  assert.deepEqual([...Util.encodeText('“q” — €', 'windows-1252')], [0x93, 0x71, 0x94, 0x20, 0x97, 0x20, 0x80]);
+});
+
 test('encodeForSave keeps the encoding while the text fits in it, and falls back to UTF-8 when it does not', () => {
   const same = Util.encodeForSave('café', 'windows-1252');
   assert.deepEqual([...same.bytes], [0x63, 0x61, 0x66, 0xE9]);

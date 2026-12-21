@@ -1,5 +1,5 @@
 ============================================================
-  PocketOffice v2.1.10 — how to run it on a restricted PC
+  PocketOffice v2.1.11 — how to run it on a restricted PC
 ============================================================
 
 WHAT IT IS

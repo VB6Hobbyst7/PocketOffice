@@ -805,6 +805,27 @@ const Util = (() => {
     if (n >= 4 && (zeros[0] + zeros[1]) * 5 > n * 2) return zeros[0] >= zeros[1] ? 'utf-16le' : 'utf-16be';
     return 'utf-8';   // or Windows-1252: telling them apart takes the whole file, see decodeText()
   }
+  // Windows-1252 puts 32 characters in 0x80-0x9F that Latin-1 does not have.
+  // The host's own decoder for this label cannot be trusted: Node 20 reads
+  // those bytes as the C1 controls, so an em dash read back as a control
+  // character and written back as '?'. The table is written out here instead,
+  // and then the same file reads the same way on every machine, browser or not.
+  // 0xA0-0xFF are Latin-1, the same everywhere, so they need no table.
+  const CP1252_HIGH = (
+    '\u20AC\u0081\u201A\u0192\u201E\u2026\u2020\u2021' +    // 0x80-0x87
+    '\u02C6\u2030\u0160\u2039\u0152\u008D\u017D\u008F\u0090' + // 0x88-0x90
+    '\u2018\u2019\u201C\u201D\u2022\u2013\u2014\u02DC' +      // 0x91-0x98
+    '\u2122\u0161\u203A\u0153\u009D\u017E\u0178'              // 0x99-0x9F
+  );
+  // The character a Windows-1252 byte stands for.
+  function cp1252Char(b) {
+    return b < 0x80 ? String.fromCharCode(b) : b < 0xA0 ? CP1252_HIGH[b - 0x80] : String.fromCharCode(b);
+  }
+  function decodeCp1252(bytes) {
+    let out = '';
+    for (let i = 0; i < bytes.length; i++) out += cp1252Char(bytes[i]);
+    return out;
+  }
   // Returns { text, encoding }; the encoding is the one to save the file back with.
   function decodeText(bytes, encoding) {
     if (!encoding) encoding = sniffEncoding(bytes);
@@ -814,10 +835,11 @@ const Util = (() => {
     try {
       // Strict: a file that is not valid UTF-8 is read as Windows-1252, the
       // default for older Windows text files.
-      text = new TextDecoder(utf8 ? 'utf-8' : encoding, { fatal: utf8 }).decode(body);
+      if (encoding === 'windows-1252') text = decodeCp1252(body);
+      else text = new TextDecoder(utf8 ? 'utf-8' : encoding, { fatal: utf8 }).decode(body);
     } catch (e) {
       encoding = 'windows-1252';
-      text = new TextDecoder(encoding).decode(body);
+      text = decodeCp1252(body);
     }
     return { text, encoding };
   }
@@ -825,12 +847,11 @@ const Util = (() => {
   // '?', as a Windows program would show it, rather than an error.
   let cp1252 = null;
   function cp1252Map() {
-    // Ask the browser's own decoder which character each byte means, so the
-    // two can never disagree.
+    // The byte each character is written as, taken from the same table the
+    // reading side uses, so the two can never disagree.
     if (!cp1252) {
       cp1252 = new Map();
-      const dec = new TextDecoder('windows-1252');
-      for (let i = 0x80; i <= 0xFF; i++) { const ch = dec.decode(Uint8Array.of(i)); if (ch.length === 1) cp1252.set(ch, i); }
+      for (let i = 0x80; i <= 0xFF; i++) cp1252.set(cp1252Char(i), i);
     }
     return cp1252;
   }
