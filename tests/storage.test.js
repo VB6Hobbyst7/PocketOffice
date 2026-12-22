@@ -111,6 +111,34 @@ test('Windows-1252 is read as Windows-1252, whatever the host decoder thinks', (
   assert.deepEqual([...Util.encodeText('“q” — €', 'windows-1252')], [0x93, 0x71, 0x94, 0x20, 0x97, 0x20, 0x80]);
 });
 
+test('every byte of the Windows-1252 high range reads as the character it stands for', () => {
+  // The 32 characters Windows-1252 puts in 0x80-0x9F, written out here rather
+  // than taken from the app, so a wrong table cannot agree with itself.
+  const high = '\u20AC\u0081\u201A\u0192\u201E\u2026\u2020\u2021\u02C6\u2030\u0160\u2039\u0152\u008D\u017D\u008F\u0090'
+    + '\u2018\u2019\u201C\u201D\u2022\u2013\u2014\u02DC\u2122\u0161\u203A\u0153\u009D\u017E\u0178';
+  const b = Uint8Array.from({ length: 32 }, (_, i) => 0x80 + i);
+  assert.equal(Util.decodeText(b, 'windows-1252').text, high);
+  assert.deepEqual([...Util.encodeText(high, 'windows-1252')], [...b]);
+});
+
+test('a large Windows-1252 file is read by the host decoder, not a loop', (t) => {
+  // The host's decoder is used whenever it agrees with the table, which is
+  // every browser. A loop over the table instead takes about two seconds for
+  // 10 MB, so this is what notices if that ever changes back.
+  if (new TextDecoder('windows-1252').decode(Uint8Array.of(0x97)) !== '\u2014') {
+    t.skip('this host reads Windows-1252 as Latin-1, so the table is the right path here');
+    return;
+  }
+  const n = 10 * 1024 * 1024;
+  const b = new Uint8Array(n);
+  for (let i = 0; i < n; i++) b[i] = i % 7 === 0 ? 0x80 + (i % 32) : 0x20 + (i % 90);
+  const started = Date.now();
+  const text = Util.decodeText(b, 'windows-1252').text;
+  const ms = Date.now() - started;
+  assert.equal(text.length, n, 'every byte read as one character');
+  assert.ok(ms < 1000, `10 MB took ${ms} ms`);
+});
+
 test('encodeForSave keeps the encoding while the text fits in it, and falls back to UTF-8 when it does not', () => {
   const same = Util.encodeForSave('café', 'windows-1252');
   assert.deepEqual([...same.bytes], [0x63, 0x61, 0x66, 0xE9]);

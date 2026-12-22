@@ -579,6 +579,25 @@ module.exports = async function toolFixes({ b, run, check, tap, clickEl, drag, s
   check('PDF Tools: the black box is in the saved file', t.inFile > 0.9, t.inFile);
   check('PDF Tools: the words under the box are still in the file — the box only covers them', /SECOND PAGE/.test(t.words), JSON.stringify(t.words));
 
+  // The same on a page turned a quarter: the box has to land where it was
+  // drawn, and the turn has to survive into the file.
+  t = await ev(`
+    await P.openPdf();
+    await P.turn(1);
+    document.getElementById('pdfRedactBtn').click();
+    await T.waitFor(() => document.getElementById('rdX'));
+    const q = (id) => document.getElementById(id);
+    q('rdPage').value = '1'; q('rdX').value = 60; q('rdY').value = 55; q('rdW').value = 220; q('rdH').value = 50;
+    q('rdPage').dispatchEvent(new Event('input', { bubbles: true }));
+    const hint = q('rdHint').textContent;
+    T.dlg().el.querySelector('[data-act=ok]').click(); await T.sleep(500);
+    const bytes = await P.saveBytes();
+    const page = await P.renderSaved(bytes, 1, 2);
+    return { hint, rotate: page.rotate, box: P.inkBox(page.canvas, 2), dark: P.dark(page.canvas, 60, 55, 280, 105, 2) };`);
+  check('PDF Tools: the Black out dialog measures a turned page as it is shown', /792/.test(t.hint) && /612/.test(t.hint), t.hint);
+  check('PDF Tools: Black out on a page turned 90° lands where it was drawn', near(t.box, [60, 55, 280, 105], 2) && t.dark > 0.9, JSON.stringify(t));
+  check('PDF Tools: and the turn is still in the saved file', t.rotate === 90, t.rotate);
+
   // Leaving the page: no question with nothing to save, a question with something.
   const dialogsBefore = b.dialogs.length;
   await reload();

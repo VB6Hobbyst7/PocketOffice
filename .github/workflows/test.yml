@@ -13,7 +13,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          # The same Node the browser checks and the release use. On Node 20 the
+          # unit job ran a runtime the other two did not, and it read
+          # Windows-1252 differently from them — which is how a build that
+          # passed locally went red here.
+          node-version: 22
       # A single misplaced `const` once kept all of Calc from loading. Most
       # modules only run in the browser checks below, so parse every script
       # here first; that takes a second and needs nothing else.

@@ -806,10 +806,11 @@ const Util = (() => {
     return 'utf-8';   // or Windows-1252: telling them apart takes the whole file, see decodeText()
   }
   // Windows-1252 puts 32 characters in 0x80-0x9F that Latin-1 does not have.
-  // The host's own decoder for this label cannot be trusted: Node 20 reads
-  // those bytes as the C1 controls, so an em dash read back as a control
-  // character and written back as '?'. The table is written out here instead,
-  // and then the same file reads the same way on every machine, browser or not.
+  // The host's own decoder is the fast way to read a file, and it is right in
+  // every browser — but not everywhere: Node 20 reads those bytes as the C1
+  // controls, so an em dash came back as a control character and was written
+  // back as '?'. So the table is written out here, and the host's decoder is
+  // asked once whether it agrees with it. Reading then uses whichever is right.
   // 0xA0-0xFF are Latin-1, the same everywhere, so they need no table.
   const CP1252_HIGH = (
     '\u20AC\u0081\u201A\u0192\u201E\u2026\u2020\u2021' +    // 0x80-0x87
@@ -826,6 +827,26 @@ const Util = (() => {
     for (let i = 0; i < bytes.length; i++) out += cp1252Char(bytes[i]);
     return out;
   }
+  // Does the host's decoder read Windows-1252 the way the table does? Asked
+  // once, and the answer kept: a byte, a curly quote and an em dash are enough
+  // to tell a real Windows-1252 decoder from a Latin-1 one.
+  let hostCp1252 = null;
+  function hostCp1252Agrees() {
+    if (hostCp1252 === null) {
+      try {
+        const d = new TextDecoder('windows-1252');
+        hostCp1252 = d.decode(Uint8Array.of(0x80)) === CP1252_HIGH[0]
+          && d.decode(Uint8Array.of(0x93)) === CP1252_HIGH[0x13]
+          && d.decode(Uint8Array.of(0x97)) === CP1252_HIGH[0x17];
+      } catch (e) { hostCp1252 = false; }
+    }
+    return hostCp1252;
+  }
+  // A whole file as Windows-1252: the host's decoder when it agrees with the
+  // table (fast, and right in every browser), the table when it does not.
+  function readCp1252(bytes) {
+    return hostCp1252Agrees() ? new TextDecoder('windows-1252').decode(bytes) : decodeCp1252(bytes);
+  }
   // Returns { text, encoding }; the encoding is the one to save the file back with.
   function decodeText(bytes, encoding) {
     if (!encoding) encoding = sniffEncoding(bytes);
@@ -835,11 +856,11 @@ const Util = (() => {
     try {
       // Strict: a file that is not valid UTF-8 is read as Windows-1252, the
       // default for older Windows text files.
-      if (encoding === 'windows-1252') text = decodeCp1252(body);
+      if (encoding === 'windows-1252') text = readCp1252(body);
       else text = new TextDecoder(utf8 ? 'utf-8' : encoding, { fatal: utf8 }).decode(body);
     } catch (e) {
       encoding = 'windows-1252';
-      text = decodeCp1252(body);
+      text = readCp1252(body);
     }
     return { text, encoding };
   }
