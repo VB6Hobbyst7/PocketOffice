@@ -168,7 +168,7 @@ not load the file into it — use **Open…** in Writer for that.)
 
 Tabs in every document tool can be **dragged to reorder**.
 
-## What's new (v2.1.3–v2.1.11)
+## What's new (v2.1.3–v2.1.12)
 
 - **Command palette** (`Ctrl+K`) and **shortcuts help** (`?`).
 - **Calc**: Find/Replace, conditional formatting, dynamic arrays, pivot tables, improved charts.

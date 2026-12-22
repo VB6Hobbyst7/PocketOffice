@@ -1,6 +1,6 @@
 # PocketOffice — Remaining Work Plan
 
-Last updated: 2026-12-21 (v2.1.11)
+Last updated: 2026-12-22 (v2.1.12)
 
 ## Status
 Core suite (Writer, Calc, Impress, Text Editor, PDF Tools, Markdown) is feature-complete for an offline, zero-dependency browser app. Tests: 80 unit + e2e (CI). Remaining items are large, opt-in enhancements.
@@ -55,12 +55,14 @@ Core suite (Writer, Calc, Impress, Text Editor, PDF Tools, Markdown) is feature-
 4. Tracked changes (largest, needs stable foundation).
 5. Data safety / UX polish (incremental).
 
-## Done (v2.1.11)
+## Done (v2.1.12)
 Command palette, shortcuts help, Calc find/replace/conditional formatting/arrays/pivot/charts, PDF text export/find/form fill, encrypted backups, snapshots (named), Writer comments, Impress themes, Text Editor recent files, i18n scaffold, CSP hardening, PDF black out, docs.
 
 v2.1.10 also took `frame-ancestors` out of the CSP `<meta>` tag. It was ignored there and logged an error, which failed the end-to-end check for a clean console — and with it the v2.1.8 and v2.1.9 releases, which is why the last published release was v2.1.7.
 
 v2.1.11 took the Windows-1252 table into the app. The unit job runs on Node 20, whose decoder for that label reads 0x80-0x9F as Latin-1, so an em dash read back as a control character and was written back as '?' — the last thing still standing between the repo and a green build.
+
+v2.1.12 undid the cost of that: the host's decoder is asked once whether it agrees with the table, and the file is read with it whenever it does — every browser — so 10 MB reads in 28 ms instead of 1.85 s. The unit job moved to Node 22 with it, the runtime the browser checks and the release already used, and Black out gained end-to-end coverage on a turned page.
 
 ## Notes
 - Keep zero-dependency runtime for the folder version; bundler only for dev/build.

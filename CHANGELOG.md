@@ -1,5 +1,16 @@
 # Changelog
 
+## v2.1.12 — 2026-12-22
+
+### Fixed
+- Text Editor: reading a Windows-1252 file is fast again. v2.1.11 took the encoding table into the app, which fixed the red build but made reading 28-56× slower (10 MB: 33 ms before, 1.85 s after). The app now asks the host's decoder once whether it agrees with the table and uses it when it does — which is every browser — keeping the table only for hosts that read the label as Latin-1. 10 MB reads in 28 ms again.
+
+### Changed
+- CI: the unit job runs on Node 22, the runtime the browser checks and the release already use. Node 20 is end of life, and it read Windows-1252 differently from the other two — which is how a build that passed locally went red in CI.
+
+### Tests
+- Black out gains end-to-end coverage on a page turned a quarter: the dialog measures the turned page as it is shown, the box lands where it was drawn, and the turn survives into the saved file.
+
 ## v2.1.11 — 2026-12-21
 
 ### Fixed
