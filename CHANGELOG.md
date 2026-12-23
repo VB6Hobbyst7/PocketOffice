@@ -1,5 +1,21 @@
 # Changelog
 
+## v2.1.13 — 2026-12-22
+
+### Added
+- **Open files with PocketOffice.** Three ways in, and all three open the file in the tool that owns it — `.docx` and `.html` in Writer, `.xlsx`/`.xls`/`.csv` in Calc, `.pptx` in Impress, `.pdf` in PDF Tools, `.md` in Markdown, anything else in the Text Editor:
+  - **Drag a file onto the window** — works in the folder copy, the single-file build and the hosted site. Until now a dropped file was handed to the browser, which navigated away from PocketOffice and took the session with it.
+  - **Right-click → Open with PocketOffice** (Windows, folder copy) — `install-context-menu.bat` now writes under your own user account, so it needs no administrator rights, and covers ten document types instead of `.html` alone; it registers them in the Windows "Open with" list as well. `start.bat` takes the file and starts the browser with `--allow-file-access-from-files` so the page may read the path it is given. That switch is lost when a browser is already running, and a path containing `#` cannot travel in a web address — in both cases PocketOffice says so and points at drag-and-drop.
+  - **Installed as an app** (hosted copy) — the web-app manifest declares `file_handlers`, so Windows offers PocketOffice in "Open with" for the same types; the file arrives through the browser's launch queue and waits for the tools to finish restoring.
+- A file type no tool here can show (a picture, an archive, `.doc`/`.odt`) is refused with a message instead of opening a page of replacement characters in the Text Editor.
+
+### Fixed
+- The context-menu installer told you to undo it with `uninstall.reg`, a file that does not exist, and wrote to `HKEY_CLASSES_ROOT`, which needs Administrator. Its `.reg` twin, hard-coded to `C:\PocketOffice`, is gone.
+
+### Tests
+- Unit: `Util.fileUrlFromPath` — drive letters, spaces, `&`, `#`, `%`, network shares, and the refusal of anything that is not a path.
+- End-to-end: a dropped `.txt` opens in the Text Editor and a dropped `.csv` in Calc, the overlay appears and clears, a dropped picture is refused without leaving the page, a file handed over through the launch queue opens, `?open=` is ignored over http, and a path that cannot be read from `file://` fails with a way out.
+
 ## v2.1.12 — 2026-12-22
 
 ### Fixed

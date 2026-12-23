@@ -2241,5 +2241,5 @@ const Calc = (() => {
     }, 0);
   }
 
-  return { boot, onActivate, flush, undo: doUndo, redo: doRedo, reopen: reopenSheet };
+  return { boot, onActivate, flush, undo: doUndo, redo: doRedo, reopen: reopenSheet, open: importFile };
 })();

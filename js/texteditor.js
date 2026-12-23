@@ -596,5 +596,5 @@ const TextEditor = (() => {
     setTimeout(() => { els.textarea().focus(); updateStatus(); }, 0);
   }
 
-  return { boot, newBuffer, onActivate, flush, undo: teUndo, redo: teRedo, reopen: reopenBuffer };
+  return { boot, newBuffer, onActivate, flush, undo: teUndo, redo: teRedo, reopen: reopenBuffer, open: openFile };
 })();

@@ -1027,3 +1027,24 @@ button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-
 .cmdk-empty {
   padding: 14px; color: var(--text-dim); text-align: center;
 }
+
+/* ---- Files dropped on the window (js/app.js) ----
+   pointer-events: none is what keeps the drag events flowing to the window:
+   an overlay that took the pointer would break the dragenter/dragleave count
+   the moment the pointer moved over it. */
+#dropOverlay {
+  position: fixed; inset: 0; z-index: 1500;
+  display: none; align-items: center; justify-content: center;
+  background: rgba(22, 104, 230, .16);
+  pointer-events: none;
+}
+#dropOverlay.show { display: flex; }
+#dropOverlay .drop-box {
+  padding: 26px 40px;
+  border: 2px dashed var(--accent);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 17px; font-weight: 600;
+  box-shadow: var(--shadow);
+}

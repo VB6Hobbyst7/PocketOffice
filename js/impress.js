@@ -1512,7 +1512,7 @@ const Impress = (() => {
     setTimeout(() => $('impCanvas') && $('impCanvas').focus(), 0);
   }
 
-  return { boot, onActivate, flush, undo: doUndo, redo: doRedo, reopen: reopenDeck, normalizeSlides, ensureElementIds };
+  return { boot, onActivate, flush, undo: doUndo, redo: doRedo, reopen: reopenDeck, normalizeSlides, ensureElementIds, open: openPresentation };
 })();
 
 // Node (unit tests) can load the pure deck-sanitizing helpers from this file.

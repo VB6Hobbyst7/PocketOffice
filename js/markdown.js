@@ -464,5 +464,5 @@ function hello() {
     if (force || autosaveTimer) return autosaveNow();
   }
 
-  return { boot, onActivate, flush, undo: doUndo, redo: doRedo };
+  return { boot, onActivate, flush, undo: doUndo, redo: doRedo, open: openDoc };
 })();

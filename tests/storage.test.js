@@ -158,3 +158,25 @@ test('encodingName names an encoding the way a message would', () => {
   assert.equal(Util.encodingName('utf-8'), 'UTF-8');
   assert.equal(Util.encodingName(null), 'UTF-8');
 });
+
+// --- the folder launcher passes a file in the address (?open=…) ---
+test('fileUrlFromPath: a Windows path becomes a file: URL', () => {
+  assert.equal(Util.fileUrlFromPath('C:\\Users\\me\\notes.txt'), 'file:///C:/Users/me/notes.txt');
+  assert.equal(Util.fileUrlFromPath('c:/Users/me/notes.txt'), 'file:///C:/Users/me/notes.txt');
+  assert.equal(Util.fileUrlFromPath('"D:\\My Docs\\a b.docx"'), 'file:///D:/My%20Docs/a%20b.docx');
+  // Characters that would otherwise be read as part of the address.
+  assert.equal(Util.fileUrlFromPath('C:\\a&b\\c#d.txt'), 'file:///C:/a%26b/c%23d.txt');
+  assert.equal(Util.fileUrlFromPath('C:\\100%\\x.txt'), 'file:///C:/100%25/x.txt');
+  // A network share keeps its two leading slashes as the host.
+  assert.equal(Util.fileUrlFromPath('\\\\server\\share\\report.xlsx'), 'file://server/share/report.xlsx');
+  // Already a URL: left alone.
+  assert.equal(Util.fileUrlFromPath('file:///C:/x.txt'), 'file:///C:/x.txt');
+});
+
+test('fileUrlFromPath: anything that is not a path is refused', () => {
+  // The caller says so instead of fetching something that was never a path.
+  for (const bad of ['', '   ', 'notes.txt', 'http://example.com/x', 'C:relative.txt', null, undefined, 42]) {
+    assert.equal(Util.fileUrlFromPath(bad), null, String(bad));
+  }
+});
+

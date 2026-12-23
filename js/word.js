@@ -1200,5 +1200,5 @@ const Writer = (() => {
     setTimeout(() => { if (editor) { editor.focus(); updateStatus(); } }, 0);
   }
 
-  return { boot, onActivate, flush, undo: doUndo, redo: doRedo, reopen: reopenDoc };
+  return { boot, onActivate, flush, undo: doUndo, redo: doRedo, reopen: reopenDoc, open: openDoc };
 })();

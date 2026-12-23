@@ -1,13 +1,20 @@
 @echo off
-REM ============================================================
-REM  Remove "Open with PocketOffice" from the .html right-click menu.
-REM ============================================================
+setlocal enableextensions
+REM ==========================================================================
+REM  Remove everything install-context-menu.bat added, for this user.
+REM  Nothing else is touched: other programs' "Open with" entries stay.
+REM ==========================================================================
 
 echo.
-echo  Removing "Open with PocketOffice" from the context menu...
+echo  Removing "Open with PocketOffice"...
 echo.
 
-reg delete "HKCR\htmlfile\shell\PocketOffice" /f
+for %%E in (docx xlsx xls csv pptx pdf md txt html htm) do (
+  reg delete "HKCU\Software\Classes\SystemFileAssociations\.%%E\shell\PocketOffice" /f >nul 2>&1
+  reg delete "HKCU\Software\Classes\.%%E\OpenWithProgids" /v "PocketOffice.%%E" /f >nul 2>&1
+  reg delete "HKCU\Software\Classes\PocketOffice.%%E" /f >nul 2>&1
+  echo    .%%E
+)
 
 echo.
 echo  Done.

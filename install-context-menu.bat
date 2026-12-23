@@ -1,21 +1,47 @@
 @echo off
-REM ============================================================
-REM  Add "Open with PocketOffice" to the .html right-click menu.
-REM  Run this once as Administrator. To remove, run uninstall.reg.
-REM ============================================================
+setlocal enableextensions
+REM ==========================================================================
+REM  Add "Open with PocketOffice" to the right-click menu of the document
+REM  types PocketOffice can open, and to the Windows "Open with" list.
+REM
+REM  Per-user: everything is written under HKEY_CURRENT_USER, so no
+REM  administrator rights are needed (the old version wrote to HKEY_CLASSES_ROOT
+REM  and only covered .html files).
+REM
+REM  To remove it again, run uninstall-context-menu.bat.
+REM  If you move the PocketOffice folder, run this again from the new place.
+REM ==========================================================================
 
-echo.
-echo  Adding "Open with PocketOffice" to the context menu...
-echo.
-
-REM Get the folder this script is in
 set "FOLDER=%~dp0"
-
-REM Add the context menu entry for .html files
-reg add "HKCR\htmlfile\shell\PocketOffice" /ve /d "Open with PocketOffice" /f
-reg add "HKCR\htmlfile\shell\PocketOffice\command" /ve /d "\"%FOLDER%start.bat\" \"%%1\"" /f
+if not exist "%FOLDER%start.bat" (
+  echo [PocketOffice] start.bat was not found next to this script.
+  echo                  Keep install-context-menu.bat in the PocketOffice folder.
+  echo.
+  pause
+  exit /b 1
+)
 
 echo.
-echo  Done! Right-click any .html file and choose "Open with PocketOffice".
+echo  Adding "Open with PocketOffice" for this user (no admin rights needed)...
+echo.
+
+for %%E in (docx xlsx xls csv pptx pdf md txt html htm) do (
+  REM  1) A program id, so the type appears in the "Open with" list.
+  reg add "HKCU\Software\Classes\PocketOffice.%%E" /ve /d "PocketOffice document (.%%E)" /f >nul
+  reg add "HKCU\Software\Classes\PocketOffice.%%E\shell\open\command" /ve /d "\"%FOLDER%start.bat\" \"%%1\"" /f >nul
+  REM  2) Offer it in "Open with" for this file type.
+  reg add "HKCU\Software\Classes\.%%E\OpenWithProgids" /v "PocketOffice.%%E" /t REG_SZ /d "" /f >nul
+  REM  3) A right-click entry of its own.
+  reg add "HKCU\Software\Classes\SystemFileAssociations\.%%E\shell\PocketOffice" /ve /d "Open with PocketOffice" /f >nul
+  reg add "HKCU\Software\Classes\SystemFileAssociations\.%%E\shell\PocketOffice\command" /ve /d "\"%FOLDER%start.bat\" \"%%1\"" /f >nul
+  echo    .%%E
+)
+
+echo.
+echo  Done. Right-click one of those files and choose "Open with PocketOffice".
+echo.
+echo  Note: the file opens in the browser PocketOffice starts for it. If that
+echo  browser was already running, PocketOffice says it could not read the
+echo  file - drag the file onto the PocketOffice window instead.
 echo.
 pause

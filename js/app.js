@@ -559,6 +559,146 @@
     });
   }
 
+  // ---- Files from outside the app ----
+  // Three ways in, one way through: a file dropped on the window, a file the
+  // OS hands to an installed copy ("Open with PocketOffice"), and a path named
+  // in the address by the folder launcher (?open=…). Each ends in openExternal,
+  // which switches to the tool that owns that kind of file and lets that tool
+  // open it through its own Open — so the parsing, the HTML sanitising, the
+  // tabs and the "discard changes?" question are the ones already in use.
+  const EXT_TOOL = {
+    docx: 'writer', html: 'writer', htm: 'writer',
+    xlsx: 'calc', xls: 'calc', csv: 'calc', tsv: 'calc',
+    pptx: 'impress',
+    pdf: 'pdf',
+    md: 'markdown', markdown: 'markdown',
+    txt: 'text',
+  };
+  // No tool here can show these as anything but noise in the Text Editor, and
+  // .doc/.odt/.ods/.odp are formats none of the converters read. Saying so is
+  // better than opening a page of replacement characters.
+  const CANNOT_OPEN = new Set([
+    'doc', 'odt', 'ods', 'odp', 'wps',
+    'png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'ico', 'tif', 'tiff', 'heic',
+    'zip', '7z', 'rar', 'gz', 'exe', 'dll', 'msi',
+    'mp3', 'wav', 'm4a', 'ogg', 'mp4', 'avi', 'mov', 'mkv', 'wmv',
+  ]);
+  const openerFor = (app) => ({
+    writer: Writer, calc: Calc, impress: Impress, text: TextEditor, pdf: PdfTools, markdown: MarkdownReader,
+  }[app]);
+
+  async function openExternal(file, handle) {
+    if (!file) return false;
+    const name = file.name || 'file';
+    const ext = (name.split('.').pop() || '').toLowerCase();
+    if (CANNOT_OPEN.has(ext)) {
+      UI.toast(`PocketOffice has no tool for .${ext} files.`, 'warn', 6000);
+      return false;
+    }
+    const app = EXT_TOOL[ext] || 'text';
+    const tool = openerFor(app);
+    if (!tool || typeof tool.open !== 'function') {
+      UI.toast(`PocketOffice cannot open ${name}.`, 'warn', 6000);
+      return false;
+    }
+    let described;
+    try { described = await FS.describe(file, handle || null); }
+    catch (e) {
+      UI.toast(`Could not read ${name}: ${e.message || e}`, 'error', 6000);
+      return false;
+    }
+    setApp(app);
+    FS.handIn(described);
+    try { await tool.open(); } finally { FS.handIn(null); }
+    return true;
+  }
+
+  // ---- Dropped on the window ----
+  // Without this, dropping a file anywhere on the page hands it to the
+  // browser, which navigates away from PocketOffice and takes the session with
+  // it. Only real file drags are taken: a tab being reordered carries
+  // text/plain, not Files, and must keep working.
+  function wireFileDrop() {
+    const overlay = document.getElementById('dropOverlay');
+    const isFiles = (e) => !!(e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files'));
+    const show = (on) => { if (overlay) overlay.classList.toggle('show', on); };
+    let depth = 0, idle = null;
+    const settle = () => { depth = 0; show(false); };
+    window.addEventListener('dragenter', (e) => { if (!isFiles(e)) return; e.preventDefault(); depth++; show(true); });
+    window.addEventListener('dragover', (e) => {
+      if (!isFiles(e)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+      // A drag that ends outside the window (Esc, or let go over the desktop)
+      // never sends dragend here, so the overlay would stay up for good.
+      clearTimeout(idle);
+      idle = setTimeout(settle, 900);
+    });
+    window.addEventListener('dragleave', (e) => { if (!isFiles(e)) return; depth = Math.max(0, depth - 1); if (!depth) show(false); });
+    window.addEventListener('dragend', settle);
+    window.addEventListener('drop', async (e) => {
+      if (!isFiles(e)) return;
+      e.preventDefault();
+      clearTimeout(idle);
+      settle();
+      const files = [...(e.dataTransfer.files || [])];
+      for (const f of files) {
+        try { await openExternal(f, null); }
+        catch (err) { UI.toast(`Could not open ${f.name}: ${err.message || err}`, 'error', 6000); }
+      }
+    });
+  }
+
+  // ---- Handed over by the OS (an installed copy) ----
+  // The consumer has to be in place before the page has finished loading, or
+  // the launch is missed. What it is given waits until the tools have restored
+  // their documents, so a file never lands in a tool that has not booted.
+  const launched = [];
+  let toolsReady = false;
+  async function handleLaunch(params) {
+    for (const h of ((params && params.files) || [])) {
+      try { await openExternal(await h.getFile(), h); }
+      catch (e) { UI.toast('Could not open the file: ' + (e.message || e), 'error', 6000); }
+    }
+  }
+  if (window.launchQueue && typeof window.launchQueue.setConsumer === 'function') {
+    window.launchQueue.setConsumer((params) => {
+      if (!toolsReady) { launched.push(params); return; }
+      handleLaunch(params);
+    });
+  }
+
+  // ---- Named in the address by the folder launcher ----
+  // start.bat opens index.html?open=C:\path\to\file.docx. Reading a path off
+  // the disk only works from a folder copy (file://) whose browser was started
+  // with --allow-file-access-from-files; everywhere else it is refused. The
+  // value is taken as everything after "open=" to the end of the address:
+  // URLSearchParams would cut the path at a "&" in a file name.
+  async function openFromAddress() {
+    const m = /[?&]open=(.*)$/.exec(location.search || '');
+    if (!m || location.protocol !== 'file:') return;
+    let raw = m[1];
+    try { raw = decodeURIComponent(raw); } catch (e) { /* a literal % in the path: take it as it is */ }
+    const url = Util.fileUrlFromPath(raw);
+    const name = raw.split(/[\\/]/).pop() || 'file';
+    if (!url) {
+      UI.toast(`"${raw}" is not a path to a file PocketOffice can open. Drag the file onto this window instead.`, 'warn', 9000);
+      return;
+    }
+    try {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const blob = await res.blob();
+      await openExternal(new File([blob], name, { type: blob.type || '' }), null);
+    } catch (e) {
+      // The usual cause: the browser was already running, so it opened this in
+      // the window it had and the flag start.bat passed did not apply.
+      UI.toast(`Could not read ${name} from disk. Close every browser window and try again, or drag the file onto this window.`, 'warn', 10000);
+    }
+    // Reloading must not open the same file a second time.
+    try { history.replaceState(null, '', location.pathname); } catch (e) { /* not allowed here: harmless */ }
+  }
+
   // ---- Boot ----
   window.addEventListener('DOMContentLoaded', async () => {
     // Before anything is restored: the first window opened owns saving, a
@@ -655,6 +795,15 @@
     let last = 'text';
     try { last = localStorage.getItem('po:tool') || 'text'; } catch (e) { /* ignore */ }
     setApp(apps.includes(last) ? last : 'text');
+
+    // Files from outside: the window now takes drops, anything the OS handed
+    // over while the tools were booting is opened, and a path in the address
+    // (folder launcher) is read.
+    wireFileDrop();
+    toolsReady = true;
+    for (const p of launched.splice(0)) handleLaunch(p);
+    await openFromAddress();
+
     UI.toast(I18n.t('app.ready'), 'success', 4000);
   // ---- Command palette (Ctrl/Cmd+K) ----
   const COMMANDS = () => [

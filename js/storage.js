@@ -359,8 +359,23 @@ const FS = (() => {
       text: () => Promise.resolve(read().text) };
   }
 
+  // A file that came from outside the app — dropped on the window, handed
+  // over by the OS ("Open with PocketOffice"), or read from a path named in
+  // the address by the folder launcher. The next open() gives it back instead
+  // of showing a picker, so the tool opens it through exactly the code it
+  // already uses for a picked file (same parsing, sanitising, tabs, and the
+  // same "discard changes?" question). One-shot: it is consumed by the first
+  // open() and the caller clears it again afterwards, so a tool that never
+  // gets as far as open() — a "discard changes?" answered with Cancel —
+  // leaves nothing behind for an unrelated Open later on.
+  let handed = null;
+  function handIn(file) { handed = file || null; }
+
   // Open: returns { name, text, bytes, encoding, handle }
   async function open({ accept = [{ description: 'All files', accept: { '*/*': [] } }], multiple = false } = {}) {
+    const given = handed;
+    handed = null;
+    if (given) return given;
     if (supported()) {
       const opts = { multiple, types: accept, excludeAcceptAllOption: false };
       const startIn = await lastStartIn();
@@ -470,7 +485,7 @@ const FS = (() => {
     setTimeout(() => URL.revokeObjectURL(url), 1500);
   }
 
-  return { supported, open, save, downloadBlob };
+  return { supported, open, save, downloadBlob, describe, handIn };
 })();
 
 /* --------------------------------------------------------------------------
@@ -929,8 +944,32 @@ const Util = (() => {
     'windows-1252': 'Windows-1252', 'utf-16le': 'UTF-16', 'utf-16be': 'UTF-16',
     'utf-8-bom': 'UTF-8 with a byte-order mark',
   }[encoding] || 'UTF-8');
+  // A Windows path as a file: URL the browser can fetch. The folder launcher
+  // (start.bat) puts the file to open in the address (?open=…), and a page can
+  // only read a path it is given when the browser was started with
+  // --allow-file-access-from-files. Every segment is percent-encoded, so
+  // spaces, & and # survive the trip; the drive letter keeps its colon, since
+  // Chrome does not resolve "C%3A/…". Returns null for anything that is not a
+  // drive path or a UNC share, so the caller can say so instead of fetching
+  // something that was never a path.
+  function fileUrlFromPath(path) {
+    if (typeof path !== 'string') return null;
+    const s = path.trim().replace(/^["']+/, '').replace(/["']+$/, '');
+    if (!s) return null;
+    if (/^file:/i.test(s)) return s;
+    const segs = (rest) => rest.split(/[\\/]+/).filter(Boolean).map(encodeURIComponent).join('/');
+    const unc = /^[\\/]{2}([^\\/]+)[\\/]([^\\/]+)/.exec(s);
+    if (unc) {
+      const tail = segs(s.slice(unc[0].length));
+      return 'file://' + encodeURIComponent(unc[1]) + '/' + encodeURIComponent(unc[2]) + (tail ? '/' + tail : '');
+    }
+    const drive = /^([a-z]):([\\/])/i.exec(s);
+    if (!drive) return null;
+    return 'file:///' + drive[1].toUpperCase() + ':/' + segs(s.slice(drive[0].length));
+  }
   return { bytesToBase64, deepClone, nextSeq, safeColor, safeNum, saveWithHandles,
-    sniffEncoding, decodeText, encodeText, encodeForSave, fitsEncoding, encodingName };
+    sniffEncoding, decodeText, encodeText, encodeForSave, fitsEncoding, encodingName,
+    fileUrlFromPath };
 })();
 
 /* --------------------------------------------------------------------------

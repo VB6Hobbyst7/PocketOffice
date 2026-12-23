@@ -809,7 +809,7 @@ const PdfTools = (() => {
     setControlsVisible(false);
   }
 
-  return { boot, undo: doUndo, redo: doRedo, parseRange, toPage, toDisplay, rectToPage };
+  return { boot, undo: doUndo, redo: doRedo, parseRange, toPage, toDisplay, rectToPage, open: openFile };
 })();
 
 // Node (unit tests) can load the pure helpers from this file.

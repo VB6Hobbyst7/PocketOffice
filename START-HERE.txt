@@ -1,5 +1,5 @@
 ============================================================
-  PocketOffice v2.1.12 — how to run it on a restricted PC
+  PocketOffice v2.1.13 — how to run it on a restricted PC
 ============================================================
 
 WHAT IT IS
@@ -72,6 +72,23 @@ STEP 3 — Use it
 
   * Open and save real files with the toolbar buttons
     (Open… / Save / Save As…). Files go wherever you pick.
+
+  * OPENING A FILE FROM WINDOWS EXPLORER — three ways:
+      1. DRAG the file onto the PocketOffice window. Always
+         works, in the folder copy and on the website.
+      2. RIGHT-CLICK the file → "Open with PocketOffice".
+         Run  install-context-menu.bat  once to add that entry
+         (no admin rights needed; it covers .docx .xlsx .xls
+         .csv .pptx .pdf .md .txt .html .htm). Remove it again
+         with  uninstall-context-menu.bat.
+         If your browser was already open, PocketOffice says it
+         could not read the file — drag the file onto the window.
+      3. Installed from the website as an app: Windows offers
+         PocketOffice in "Open with" by itself.
+
+    The file opens in the tool that owns it: .docx in Writer,
+    .xlsx/.csv in Calc, .pptx in Impress, .pdf in PDF Tools,
+    .md in Markdown, anything else in the Text Editor.
 
   * Everything also AUTOSAVES to the browser, so closing the
     tab by accident loses nothing. (PDF Tools is the one

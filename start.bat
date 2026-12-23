@@ -1,8 +1,17 @@
 @echo off
 setlocal enableextensions
 REM ==========================================================================
-REM  PocketOffice launcher (v1.0, 2026-07-28)
+REM  PocketOffice launcher (v2.0, 2026-12-22)
 REM  Opens PocketOffice in Edge or Chrome. No admin rights needed.
+REM
+REM  Usage:   start.bat                 open PocketOffice
+REM           start.bat "C:\path\f.docx" open that file in PocketOffice
+REM
+REM  With a file, the browser is started with --allow-file-access-from-files so
+REM  the page may read the path it is given. That switch only applies to a
+REM  browser that was NOT already running: if one is open, the request goes to
+REM  that copy and PocketOffice says it could not read the file — drag the file
+REM  onto the PocketOffice window instead (that always works).
 REM ==========================================================================
 
 cd /d "%~dp0"
@@ -31,16 +40,56 @@ if not defined PO_BROWSER if exist "%ProgramFiles%\Google\Chrome\Application\chr
 if not defined PO_BROWSER if exist "%ProgramFiles(x86)%\Google\Chrome\Application\chrome.exe" set "PO_BROWSER=%ProgramFiles(x86)%\Google\Chrome\Application\chrome.exe"
 if not defined PO_BROWSER if exist "%LocalAppData%\Google\Chrome\Application\chrome.exe" set "PO_BROWSER=%LocalAppData%\Google\Chrome\Application\chrome.exe"
 
-if defined PO_BROWSER (
-  start "" "%PO_BROWSER%" "file:///%~dp0index.html"
-  goto :ok
-)
+REM --- The file to open, if one was passed --------------------------------
+set "PO_FILE=%~1"
+if not defined PO_FILE goto :nofile
+if "%PO_FILE%"=="" goto :nofile
 
+REM  Backslashes become forward slashes: the path goes into a web address.
+set "PO_PATH=%PO_FILE:\=/%"
+
+REM  A "#" would end the address there and the rest of the path would be lost,
+REM  so such a file is refused, with the way that always works.
+echo "%PO_PATH%" | findstr /c:"#" >nul
+if not errorlevel 1 goto :hash
+
+if not defined PO_BROWSER goto :nofile-open
+set "PO_URL=file:///%~dp0index.html"
+set "PO_URL=%PO_URL:\=/%"
+start "" "%PO_BROWSER%" --app="%PO_URL%?open=%PO_PATH%" --allow-file-access-from-files
+goto :ok
+
+:nofile
+if not defined PO_BROWSER goto :assoc
+start "" "%PO_BROWSER%" "file:///%~dp0index.html"
+goto :ok
+
+:assoc
 REM  3) Neither is installed: let Windows open index.html with whatever it
 REM     uses for .html files
 start "" "index.html" 2>nul
 if %errorlevel%==0 goto :ok
+goto :manual
 
+:hash
+echo [PocketOffice] This file's path contains a "#", which a web address cannot carry.
+echo.
+echo  Open PocketOffice and drag the file onto its window instead:
+echo    %PO_FILE%
+echo.
+pause
+exit /b 2
+
+:nofile-open
+REM  The default program for .html files cannot be given a file to open, so
+REM  PocketOffice opens and the file is dragged onto it.
+start "" "index.html" 2>nul
+echo [PocketOffice] PocketOffice is open, but it could not be given the file.
+echo  Drag the file onto the PocketOffice window:
+echo    %PO_FILE%
+exit /b 0
+
+:manual
 REM  4) Last resort: tell the user how to open it manually
 echo [PocketOffice] Could not find Microsoft Edge or Google Chrome.
 echo.

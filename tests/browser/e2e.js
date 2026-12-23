@@ -757,6 +757,87 @@ function check(name, ok, detail = '') { results.push({ name, ok: !!ok, detail })
       if (offServer) offServer.kill();
     }
 
+    // ---------- Files from outside: drops, the OS hand-over, ?open= ----------
+    await load();
+    const manifest = await run(async () => {
+      const m = await (await fetch('manifest.webmanifest')).json();
+      const handlers = m.file_handlers || [];
+      const exts = handlers.map(h => Object.values(h.accept || {}).flat()).flat();
+      return { action: handlers[0] && handlers[0].action, exts };
+    });
+    check('Manifest: file_handlers offers the document types PocketOffice opens',
+      manifest.action === './' && ['.docx', '.xlsx', '.csv', '.pptx', '.pdf', '.md', '.txt', '.html'].every(e => manifest.exts.includes(e)),
+      JSON.stringify(manifest));
+
+    const dropped = await run(async () => {
+      const out = {};
+      const overlay = () => document.getElementById('dropOverlay').classList.contains('show');
+      const fire = (type, dt) => window.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt }));
+      const withFile = (name, body, type) => { const dt = new DataTransfer(); dt.items.add(new File([body], name, { type })); return dt; };
+
+      const dt = withFile('dropped.txt', 'dropped from the desktop', 'text/plain');
+      out.types = [...dt.types];
+      fire('dragenter', dt);
+      out.shown = overlay();
+      fire('dragover', dt);
+      fire('drop', dt);
+      // The Text Editor swaps its static #teTabs div for the shared tab strip,
+      // which keeps the classes but not the id.
+      await T.waitFor(() => [...document.querySelectorAll('#panel-text .te-tab .name')].some(n => n.textContent === 'dropped.txt'), 8000);
+      out.hidden = !overlay();
+      out.text = document.getElementById('teTextarea').value;
+      out.app = document.getElementById('statusApp').textContent;
+
+      // A spreadsheet goes to Calc, not to the Text Editor.
+      fire('drop', withFile('dropped.csv', 'a,b\n1,2\n', 'text/csv'));
+      await T.waitFor(() => document.getElementById('calcTabs').textContent.includes('dropped'), 20000);
+      out.calc = document.getElementById('calcTabs').textContent.includes('dropped');
+      out.app2 = document.getElementById('statusApp').textContent;
+
+      // A picture has no tool here: say so instead of opening a page of noise,
+      // and stay on the page (a dropped file otherwise navigates away).
+      const before = T.toasts().length;
+      fire('drop', withFile('photo.png', new Uint8Array([137, 80, 78, 71]), 'image/png'));
+      await T.sleep(500);
+      out.refused = T.toasts().slice(before).some(t => /no tool for \.png/.test(t));
+      out.stillHere = !!document.querySelector('#writerTabs .te-tab');
+      return out;
+    });
+    check('A file dropped on the window opens in the tool that owns it',
+      dropped.types.includes('Files') && dropped.shown && dropped.hidden
+      && dropped.text === 'dropped from the desktop' && dropped.app === 'Text Editor', JSON.stringify(dropped));
+    check('A dropped .csv opens in Calc', dropped.calc && dropped.app2 === 'Calc', JSON.stringify(dropped));
+    check('A dropped picture is refused, and the page stays put', dropped.refused && dropped.stillHere, JSON.stringify(dropped));
+
+    // The OS hands files to an installed copy through the launch queue. The
+    // consumer has to be in place before the page has finished loading, so the
+    // stub goes in before the app does. (window.launchQueue is a native
+    // accessor: a plain assignment is ignored, so it is defined outright.)
+    const { identifier: lqId } = await b.send('Page.addScriptToEvaluateOnNewDocument', {
+      source: 'window.__launch = null; Object.defineProperty(window, "launchQueue", { configurable: true, writable: true, value: { setConsumer(fn) { window.__launch = fn; } } });',
+    });
+    await load();
+    const lq = await run(async () => {
+      if (!window.__launch) return { consumer: false };
+      window.__launch({ files: [{ getFile: async () => new File(['handed over by the OS'], 'os.txt', { type: 'text/plain' }) }] });
+      await T.waitFor(() => [...document.querySelectorAll('#panel-text .te-tab .name')].some(n => n.textContent === 'os.txt'), 8000);
+      return { consumer: true, text: document.getElementById('teTextarea').value };
+    });
+    await b.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: lqId });
+    check('A file the OS hands to an installed copy opens (launchQueue)', lq.consumer && lq.text === 'handed over by the OS', JSON.stringify(lq));
+
+    // The folder launcher puts the file in the address. The hosted copy must
+    // never read a path off the disk, so it ignores it.
+    await b.goto(BASE + '?open=' + encodeURIComponent('C:\\nope\\x.txt'));
+    await b.evaluate(HELPERS);
+    const q = await run(async () => {
+      await T.waitFor(() => document.querySelector('.calc-cell') && document.querySelector('#writerTabs .te-tab'));
+      await T.sleep(400);
+      return { toasts: T.toasts(), search: location.search };
+    });
+    check('?open= over http is ignored: the hosted copy reads no path off the disk',
+      q.search.includes('open=') && !q.toasts.some(t => /could not read/i.test(t)), JSON.stringify(q));
+
     // ---------- Launched from the folder (file://) ----------
     // The README's first instruction is to double-click index.html. Nothing
     // above loads the app that way (the checks run against a local server), so
@@ -776,6 +857,20 @@ function check(name, ok, detail = '') { results.push({ name, ok: !!ok, detail })
     const folderErrors = fromFolder.errors.filter(e => !/favicon/.test(e));
     check('file:// (double-clicked from the folder): app, formulas and autosave storage work', folderWorks, String(folderWorks));
     check('file://: nothing in the console', folderErrors.length === 0, folderErrors.slice(0, 4).join('\n    '));
+
+    // The folder launcher puts the file in the address. Without the browser
+    // switch that lets a page read a path off the disk (this browser has no
+    // such switch), that has to fail with a way out rather than do nothing.
+    const folderUrl = 'file://' + (folderPath.startsWith('/') ? '' : '/') + folderPath + '/index.html';
+    await fromFolder.goto(folderUrl + '?open=' + encodeURIComponent(ROOT.replace(/\\/g, '/') + '/README.md'));
+    await fromFolder.evaluate(HELPERS);
+    const viaPath = await fromFolder.evaluate(`(async () => {
+      await T.waitFor(() => document.querySelector('.calc-cell') && document.querySelector('#writerTabs .te-tab'));
+      await T.waitFor(() => T.toasts().some(t => /Could not read/.test(t)), 10000);
+      return T.toasts();
+    })()`);
+    check('file:// ?open=: a path that cannot be read says so, and points at drag-and-drop',
+      viaPath.some(t => /Could not read .* from disk/.test(t) && /drag the file/i.test(t)), JSON.stringify(viaPath));
 
     // ---------- Two windows (last: it closes this tab) ----------
     // Every tool saves its whole session, so two windows used to overwrite
