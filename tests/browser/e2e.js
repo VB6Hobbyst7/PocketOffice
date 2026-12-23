@@ -861,16 +861,20 @@ function check(name, ok, detail = '') { results.push({ name, ok: !!ok, detail })
     // The folder launcher puts the file in the address. Without the browser
     // switch that lets a page read a path off the disk (this browser has no
     // such switch), that has to fail with a way out rather than do nothing.
+    // On Windows the path is a drive path, so it is fetched and the fetch
+    // fails; on the Linux runner the path is a POSIX one, which the launcher
+    // cannot pass at all and the app refuses outright. Either way the message
+    // has to say what to do instead.
     const folderUrl = 'file://' + (folderPath.startsWith('/') ? '' : '/') + folderPath + '/index.html';
     await fromFolder.goto(folderUrl + '?open=' + encodeURIComponent(ROOT.replace(/\\/g, '/') + '/README.md'));
     await fromFolder.evaluate(HELPERS);
     const viaPath = await fromFolder.evaluate(`(async () => {
       await T.waitFor(() => document.querySelector('.calc-cell') && document.querySelector('#writerTabs .te-tab'));
-      await T.waitFor(() => T.toasts().some(t => /Could not read/.test(t)), 10000);
+      await T.waitFor(() => T.toasts().some(t => /Could not read|is not a path/.test(t)), 10000);
       return T.toasts();
     })()`);
-    check('file:// ?open=: a path that cannot be read says so, and points at drag-and-drop',
-      viaPath.some(t => /Could not read .* from disk/.test(t) && /drag the file/i.test(t)), JSON.stringify(viaPath));
+    check('file:// ?open=: a path that cannot be opened says so, and points at drag-and-drop',
+      viaPath.some(t => (/Could not read .* from disk|is not a path to a file/.test(t)) && /drag the file/i.test(t)), JSON.stringify(viaPath));
 
     // ---------- Two windows (last: it closes this tab) ----------
     // Every tool saves its whole session, so two windows used to overwrite
